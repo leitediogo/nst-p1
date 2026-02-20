@@ -53,21 +53,43 @@ export class SiteService {
    * @param limit Number of items to return
    * @param after Cursor (site_id) after which to return results
    */
-  async findAllPaginated(limit: number, after?: number): Promise<{ data: Site[]; nextCursor?: number; total: number }> {
-    // Get total count
-    const totalResult = await this.db.getConnection().count({ count: '*' }).from('sites');
+  async findAllPaginated(
+    limit: number,
+    after?: number,
+    sortBy: string = 'site_id',
+    sortOrder: 'asc' | 'desc' = 'asc',
+    filters?: Record<string, string | number>
+  ): Promise<{ data: Site[]; nextCursor?: number; total: number }> {
+    // Get total count (with filters)
+    let countQuery = this.db.getConnection().count({ count: '*' }).from('sites');
+    let dataQuery = this.db.getConnection().select('*').from('sites');
+
+    // Apply filters
+    if (filters) {
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          countQuery = countQuery.where(key, value);
+          dataQuery = dataQuery.where(key, value);
+        }
+      });
+    }
+
     // MySQL/Knex returns count as string or number, and the key may vary
+    const totalResult = await countQuery;
     let total = 0;
     if (totalResult && totalResult[0]) {
       const val = Object.values(totalResult[0])[0];
       total = typeof val === 'string' ? parseInt(val, 10) : Number(val);
     }
 
-    let query = this.db.getConnection().select('*').from('sites').orderBy('site_id', 'asc').limit(limit + 1);
+    // Sorting
+    dataQuery = dataQuery.orderBy(sortBy, sortOrder).limit(limit + 1);
+    // Cursor
     if (after !== undefined) {
-      query = query.where('site_id', '>', after);
+      dataQuery = dataQuery.where('site_id', '>', after);
     }
-    const result = await query;
+
+    const result = await dataQuery;
     const hasNextPage = result.length > limit;
     const data = result.slice(0, limit).map(row => ({
       id: row.site_id,

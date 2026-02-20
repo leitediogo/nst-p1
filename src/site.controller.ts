@@ -10,12 +10,22 @@ export class SiteController {
   @Get()
   async findAll(
     @Query('limit') limit?: string,
-    @Query('after') after?: string
+    @Query('after') after?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
+    @Query() query?: Record<string, string>
   ): Promise<{ data: Site[]; nextCursor?: number; total: number }> {
-    // Default limit to 10 if not provided
-    const parsedLimit = limit ? parseInt(limit, 10) : 10;
+    const parsedLimit = limit ? parseInt(limit, 10) : 25;
     const parsedAfter = after ? parseInt(after, 10) : undefined;
-    return this.siteService.findAllPaginated(parsedLimit, parsedAfter);
+    // Remove known params to get filters
+    const { limit: _l, after: _a, sortBy: _sb, sortOrder: _so, ...filters } = query || {};
+    return this.siteService.findAllPaginated(
+      parsedLimit,
+      parsedAfter,
+      sortBy || 'site_id',
+      sortOrder || 'asc',
+      filters
+    );
   }
 
   @Post()
